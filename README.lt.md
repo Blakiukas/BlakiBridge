@@ -8,12 +8,14 @@ Teisingas pelės kursoriaus perėjimas tarp skirtingo aukščio ir raiškos moni
 
 ## Download
 
-**[Download Setup (.exe)](https://github.com/Blakiukas/BlakiBridge/releases/download/v1.0.5/BlakiBridge-1.0.5-Setup.exe)** · **[Download Portable (.zip)](https://github.com/Blakiukas/BlakiBridge/releases/download/v1.0.5/BlakiBridge-1.0.5-Portable-x64.zip)** · **[Microsoft Store](https://apps.microsoft.com/detail/9NL5F77NL75W)**
+**[Download Setup (.exe)](https://github.com/Blakiukas/BlakiBridge/releases/download/v1.0.6/BlakiBridge-1.0.6-Setup.exe)** · **[Download Portable (.zip)](https://github.com/Blakiukas/BlakiBridge/releases/download/v1.0.6/BlakiBridge-1.0.6-Portable-x64.zip)** · **[Microsoft Store](https://apps.microsoft.com/detail/9NL5F77NL75W)**
 
-[1.0.5 · Release notes](https://github.com/Blakiukas/BlakiBridge/releases/tag/v1.0.5) · [Source ZIP](https://github.com/Blakiukas/BlakiBridge/releases/download/v1.0.5/BlakiBridge-1.0.5-Source.zip) · [SHA256](https://github.com/Blakiukas/BlakiBridge/releases/download/v1.0.5/SHA256SUMS.txt)
+[1.0.6 · Release notes](https://github.com/Blakiukas/BlakiBridge/releases/tag/v1.0.6) · [Source ZIP](https://github.com/Blakiukas/BlakiBridge/releases/download/v1.0.6/BlakiBridge-1.0.6-Source.zip) · [SHA256](https://github.com/Blakiukas/BlakiBridge/releases/download/v1.0.6/SHA256SUMS.txt)
 
 
 ![BlakiBridge](00-cover.png)
+
+**1.0.6** · Įjunk „Kirsti kampus“, kad žymeklis galėtų pereiti įstrižai per tarpus tarp monitorių. Žydras kontūras rodo galimus perėjimus. „Atšaukti“ grąžina paskutinę monitoriaus padėtį. Pataisytas fizinio tarpo skaičiavimas. Skiltyje „Apie“ galima patikrinti atnaujinimus.
 
 Programa skirta maksimaliai supaprastinti ir automatizuoti teisingą pelės kursoriaus perėjimą tarp skirtingo aukščio ir raiškos monitorių. Programa atsižvelgia į monitorių dydį, išdėstymą ir fizinius tarpus.
 

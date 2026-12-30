@@ -8,12 +8,14 @@
 
 ## Download
 
-**[Download Setup (.exe)](https://github.com/Blakiukas/BlakiBridge/releases/download/v1.0.5/BlakiBridge-1.0.5-Setup.exe)** · **[Download Portable (.zip)](https://github.com/Blakiukas/BlakiBridge/releases/download/v1.0.5/BlakiBridge-1.0.5-Portable-x64.zip)** · **[Microsoft Store](https://apps.microsoft.com/detail/9NL5F77NL75W)**
+**[Download Setup (.exe)](https://github.com/Blakiukas/BlakiBridge/releases/download/v1.0.6/BlakiBridge-1.0.6-Setup.exe)** · **[Download Portable (.zip)](https://github.com/Blakiukas/BlakiBridge/releases/download/v1.0.6/BlakiBridge-1.0.6-Portable-x64.zip)** · **[Microsoft Store](https://apps.microsoft.com/detail/9NL5F77NL75W)**
 
-[1.0.5 · Release notes](https://github.com/Blakiukas/BlakiBridge/releases/tag/v1.0.5) · [Source ZIP](https://github.com/Blakiukas/BlakiBridge/releases/download/v1.0.5/BlakiBridge-1.0.5-Source.zip) · [SHA256](https://github.com/Blakiukas/BlakiBridge/releases/download/v1.0.5/SHA256SUMS.txt)
+[1.0.6 · Release notes](https://github.com/Blakiukas/BlakiBridge/releases/tag/v1.0.6) · [Source ZIP](https://github.com/Blakiukas/BlakiBridge/releases/download/v1.0.6/BlakiBridge-1.0.6-Source.zip) · [SHA256](https://github.com/Blakiukas/BlakiBridge/releases/download/v1.0.6/SHA256SUMS.txt)
 
 
 ![BlakiBridge](00-cover.png)
+
+**1.0.6** · Включите «Переход через углы», чтобы перемещать указатель по диагонали между мониторами. Голубой контур показывает доступные переходы. Кнопка «Отменить» возвращает монитор на прежнее место. Исправлен учёт физического зазора. В разделе «О программе» можно проверить наличие обновлений.
 
 BlakiBridge предназначена для максимального упрощения и автоматизации корректного перехода указателя мыши между мониторами разной высоты и разрешения. Программа учитывает размеры мониторов, их расположение и физические зазоры.
 

@@ -1,5 +1,9 @@
 # Changelog
 
+## 1.0.6
+
+Enable Cross corners to move diagonally across gaps between monitors. The cyan outline shows the available crossings. Undo restores your last monitor move. This release also fixes physical gap handling and adds a manual update check in About.
+
 ## 1.0.5 — 2026-11-26
 
 BlakiBridge now detects horizontal and vertical crossings across gaps in your monitor layout. Multiple monitors can share one edge. The pointer chooses the calibrated interval at the crossing position. Open Adjust to review the detected pairs.

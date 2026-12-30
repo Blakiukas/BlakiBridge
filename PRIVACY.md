@@ -1,8 +1,10 @@
 # BlakiBridge privacy information
 
-Updated: 12 November 2026 · Applies to BlakiBridge 1.0.5
+Applies to BlakiBridge 1.0.6
 
 ## English
+
+Manual update checks contact GitHub (Setup and Portable) or Microsoft Store (Store edition). The service receives connection details such as your IP address. No monitor settings or logs are sent.
 
 BlakiBridge processes monitor configuration and mouse movement locally to calibrate transitions between screens. No account is required. The application code does not include analytics, advertising, an automatic updater or automatic uploading of settings or diagnostic logs to the author.
 
@@ -20,6 +22,8 @@ If you email `blaki.support@gmail.com`, the author receives your address, messag
 
 ## Lietuvių
 
+Rankiniu būdu tikrinant atnaujinimus kreipiamasi į GitHub (Setup ir Portable) arba Microsoft Store (Store versija). Paslauga gauna ryšio duomenis, pvz., IP adresą. Monitorių nustatymai ir žurnalai nesiunčiami.
+
 „BlakiBridge“ monitorių duomenis ir pelės judėjimą apdoroja kompiuteryje. Paskyros nereikia. Programos kode nėra reklamos, analitikos, automatinio atnaujinimo ar automatinio nustatymų bei diagnostikos siuntimo autoriui.
 
 Nustatymuose saugomi kalba, monitorių identifikatoriai, išdėstymas, matmenys, kalibravimas ir greitis. Vietinėje diagnostikoje gali būti laikas, procesų numeriai, aktyvios programos proceso pavadinimas, ekranų duomenys, kursoriaus koordinatės ir klaidos su vietiniais keliais. Įprastas maždaug 1 MiB žurnalas keičiamas nauju, paliekant vieną ankstesnį. Įvedamas tekstas ir kitų programų langų turinys neįrašomi.
@@ -29,6 +33,8 @@ Setup duomenys įprastai saugomi `%LOCALAPPDATA%\BlakiBridge`, portable — `Dat
 Kontaktų ir paramos mygtukai atveria pašto programą arba naršyklę tik paspaudus. Išorinėms paslaugoms taikomos jų privatumo taisyklės. Parašius `blaki.support@gmail.com`, autorius gauna jūsų adresą, laišką ir pasirinktus priedus pagalbos užklausai nagrinėti. Diagnostika automatiškai nesiunčiama — prieš dalindamiesi ją peržiūrėkite. Laiškai saugomi tiek, kiek reikia užklausai ir teisės reikalavimams; tuo pačiu adresu galima kreiptis dėl duomenų ar jų ištrynimo.
 
 ## Русский
+
+При ручной проверке обновлений приложение обращается к GitHub (Setup и Portable) или Microsoft Store (версия Store). Сервис получает данные соединения, включая IP-адрес. Настройки мониторов и журналы не передаются.
 
 BlakiBridge обрабатывает данные мониторов и движение мыши локально. Учётная запись не нужна. Код приложения не содержит рекламы, аналитики, автоматического обновления или автоматической отправки настроек и журналов автору.
 

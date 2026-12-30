@@ -8,12 +8,14 @@ Correct mouse pointer transitions between monitors of different heights and reso
 
 ## Download
 
-**[Download Setup (.exe)](https://github.com/Blakiukas/BlakiBridge/releases/download/v1.0.5/BlakiBridge-1.0.5-Setup.exe)** · **[Download Portable (.zip)](https://github.com/Blakiukas/BlakiBridge/releases/download/v1.0.5/BlakiBridge-1.0.5-Portable-x64.zip)** · **[Microsoft Store](https://apps.microsoft.com/detail/9NL5F77NL75W)**
+**[Download Setup (.exe)](https://github.com/Blakiukas/BlakiBridge/releases/download/v1.0.6/BlakiBridge-1.0.6-Setup.exe)** · **[Download Portable (.zip)](https://github.com/Blakiukas/BlakiBridge/releases/download/v1.0.6/BlakiBridge-1.0.6-Portable-x64.zip)** · **[Microsoft Store](https://apps.microsoft.com/detail/9NL5F77NL75W)**
 
-[1.0.5 · Release notes](https://github.com/Blakiukas/BlakiBridge/releases/tag/v1.0.5) · [Source ZIP](https://github.com/Blakiukas/BlakiBridge/releases/download/v1.0.5/BlakiBridge-1.0.5-Source.zip) · [SHA256](https://github.com/Blakiukas/BlakiBridge/releases/download/v1.0.5/SHA256SUMS.txt)
+[1.0.6 · Release notes](https://github.com/Blakiukas/BlakiBridge/releases/tag/v1.0.6) · [Source ZIP](https://github.com/Blakiukas/BlakiBridge/releases/download/v1.0.6/BlakiBridge-1.0.6-Source.zip) · [SHA256](https://github.com/Blakiukas/BlakiBridge/releases/download/v1.0.6/SHA256SUMS.txt)
 
 
 ![BlakiBridge](00-cover.png)
+
+**1.0.6** · Enable Cross corners to move diagonally across gaps between monitors. The cyan outline shows the available crossings. Undo restores your last monitor move. This release also fixes physical gap handling and adds a manual update check in About.
 
 BlakiBridge is designed to make correct mouse pointer transitions between monitors of different heights and resolutions as simple and automatic as possible. It takes monitor size, layout and physical gaps into account.
 
