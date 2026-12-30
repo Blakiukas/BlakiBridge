@@ -14,6 +14,7 @@ public sealed class BridgeConfig
     public Dictionary<string, decimal> MouseSpeedPercent { get; set; } = new();
     internal readonly Dictionary<string, decimal> MouseSpeedPreview = new();
     internal double MouseSpeedFactor(string device) => (double)Math.Clamp(MouseSpeedPreview.GetValueOrDefault(device, MouseSpeedPercent.GetValueOrDefault(device, 100m)), 25m, 300m) / 100;
+    public bool CornerCrossing { get; set; }
     public bool UsePhysicalGap { get; set; }
     public Dictionary<string, DisplayMeasurements> Measurements { get; set; } = new();
     public Dictionary<string, GapSettings> Gaps { get; set; } = new();

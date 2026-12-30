@@ -3,7 +3,7 @@ using System.Drawing.Drawing2D;
 
 namespace BlakiBridge;
 
-public sealed class MonitorCanvas : Control
+public sealed partial class MonitorCanvas : Control
 {
     [Browsable(false), DesignerSerializationVisibility(DesignerSerializationVisibility.Hidden)]
     public IReadOnlyList<MonitorModel> Monitors { get; set; } = [];
@@ -175,6 +175,7 @@ public sealed class MonitorCanvas : Control
                 TextFormatFlags.HorizontalCenter | TextFormatFlags.VerticalCenter | TextFormatFlags.NoPadding);
             e.Graphics.DrawLine(pen, r.Right - 18, r.Bottom - 4, r.Right - 4, r.Bottom - 18); e.Graphics.DrawLine(pen, r.Right - 10, r.Bottom - 4, r.Right - 4, r.Bottom - 10);
         }
+        if (_dragIndex < 0) PaintCornerGuides(e.Graphics);
         GapBadges.Clear();
         GapArrowBounds.Clear();
         e.Graphics.Restore(canvasState);
@@ -194,6 +195,7 @@ public sealed class MonitorCanvas : Control
     {
         if (_dragIndex < 0 || !Capture)
         {
+
             var hit = GapBadges.FirstOrDefault(b => b.Badge.Contains(e.Location)).Map;
             if (hit != hoveredGap) { hoveredGap = hit; Invalidate(); }
             return;

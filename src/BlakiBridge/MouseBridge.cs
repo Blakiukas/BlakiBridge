@@ -28,16 +28,21 @@ internal sealed class MouseBridge : IDisposable
         var mouseSettings = new int[3];
         windowsPointerPrecision = SystemParametersInfo(3, 0, mouseSettings, 0) && mouseSettings[2] != 0;
         callback = OnMouse;
+        routes.AddRange(BuildRoutes(maps, monitors));
+        if (routes.Count == 0) throw new InvalidOperationException("Click a screen and finish its alignment first.");
+    }
+
+    internal static IEnumerable<Route> BuildRoutes(IEnumerable<Transition> maps, IReadOnlyList<MonitorModel> monitors)
+    {
         foreach (var map in maps)
         {
             var a = monitors.FirstOrDefault(m => m.DeviceName == map.A);
             var b = monitors.FirstOrDefault(m => m.DeviceName == map.B);
             if (!map.Valid || a is null || b is null || a.Bounds.Size != map.SizeA || b.Bounds.Size != map.SizeB)
                 throw new InvalidOperationException("Display setup changed. Align your screens again.");
-            routes.Add(new(a.Bounds, b.Bounds, map.Side, map, false));
-            routes.Add(new(b.Bounds, a.Bounds, Transition.Opposite(map.Side), map, true));
+            yield return new(a.Bounds, b.Bounds, map.Side, map, false);
+            yield return new(b.Bounds, a.Bounds, Transition.Opposite(map.Side), map, true);
         }
-        if (routes.Count == 0) throw new InvalidOperationException("Click a screen and finish its alignment first.");
     }
     internal static double SpeedFactor(int pixels, decimal millimeters, int referencePixels, decimal referenceMillimeters)
         => (pixels / (double)millimeters) / (referencePixels / (double)referenceMillimeters);
@@ -49,21 +54,71 @@ internal sealed class MouseBridge : IDisposable
         int ix = (int)Math.Round(dx), iy = (int)Math.Round(dy); rx = dx - ix; ry = dy - iy;
         return new Point(from.X + ix, from.Y + iy);
     }
-    internal Point Compensate(Route route, Point target, Point proposed)
+    private Point gapLanding, gapAnchor;
+    private Edge exitEdge;
+
+    private static int Outward(Edge edge, Point from, Point to) => edge switch {
+        Edge.Left => from.X-to.X, Edge.Right => to.X-from.X,
+        Edge.Top => from.Y-to.Y, _ => to.Y-from.Y
+    };
+
+    // Use the calibrated pair's normal for its measured distance, even when the
+    // diagonal leaves the source through a perpendicular edge.
+    internal Point? ResolveMove(Point from, Point to, out Route? route, out Point? mapped)
+    {
+        if (pendingGap is { } pending)
+        {
+            if (pending.Source.Contains(from) && settings.UsePhysicalGap &&
+                Outward(exitEdge,from,to)>=0 && Outward(pending.Edge,from,to)>=0)
+            {
+                route=pending; mapped=gapLanding;
+                return AdvanceGap(pending,Outward(pending.Edge,from,to));
+            }
+            pendingGap=null; gapProgress=0;
+        }
+        route=SelectRoute(routes,from,to,out mapped,settings.CornerCrossing);
+        if (route==null || mapped is not Point target) return null;
+        return Compensate(route,target,to,from);
+    }
+
+    internal Point Compensate(Route route, Point target, Point proposed, Point? from=null)
     {
         var gap = settings.Gaps.GetValueOrDefault(GapSettings.Key(route.Map.A, route.Map.B));
         if (!settings.UsePhysicalGap || gap is not { HasDistance: true } || !route.Target.Contains(target)) { pendingGap = null; gapProgress = 0; return target; }
-        string sourceId = route.Reverse ? route.Map.B : route.Map.A, targetId = route.Reverse ? route.Map.A : route.Map.B;
-        var source = speedSizes[sourceId];
-        double distance = (double)gap.EdgeDistanceMm!.Value;
-        bool vertical = Transition.Vertical(route.Edge);
-        double pixelsPerMm = vertical ? route.Source.Width / (double)source.Width : route.Source.Height / (double)source.Height;
-        double beyond = route.Edge switch { Edge.Left => route.Source.Left - proposed.X, Edge.Right => proposed.X - (route.Source.Right - 1), Edge.Top => route.Source.Top - proposed.Y, _ => proposed.Y - (route.Source.Bottom - 1) };
-        if (pendingGap != route) { pendingGap = route; gapProgress = 0; }
-        // Keep one pixel inside the edge, so Windows still reports outward movement.
-        gapProgress += (Math.Max(0, beyond) + 1) / pixelsPerMm;
-        if (gapProgress >= distance) { pendingGap = null; gapProgress = 0; return target; }
-        return new Point(Math.Clamp(proposed.X, route.Source.Left + 1, route.Source.Right - 2), Math.Clamp(proposed.Y, route.Source.Top + 1, route.Source.Bottom - 2));
+        var s=route.Source;
+        gapAnchor=new Point(Math.Clamp(proposed.X,s.Left+1,s.Right-2),Math.Clamp(proposed.Y,s.Top+1,s.Bottom-2));
+        gapLanding=target;
+        exitEdge=route.Edge;
+        double pixels=Math.Max(0,Outward(route.Edge,gapAnchor,proposed));
+        if (from is Point originPoint && !route.Target.Contains(MapMove(route,originPoint,proposed) ?? originPoint))
+        {
+            // Leave through whichever source boundary the ray reaches first.
+            double earliest=1;
+            foreach(var edge in Enum.GetValues<Edge>())
+            {
+                int step=Outward(edge,originPoint,proposed);
+                if(step<=0) continue;
+                int inside=edge switch {Edge.Left=>originPoint.X-s.Left, Edge.Right=>s.Right-1-originPoint.X,
+                    Edge.Top=>originPoint.Y-s.Top, _=>s.Bottom-1-originPoint.Y};
+                double fraction=inside/(double)step;
+                if(fraction<=earliest){earliest=fraction;exitEdge=edge;}
+            }
+            pixels=Math.Max(0,Outward(route.Edge,originPoint,proposed))*(1-earliest);
+        }
+        if(pendingGap!=route){pendingGap=route;gapProgress=0;}
+        return AdvanceGap(route,pixels);
+    }
+
+    private Point AdvanceGap(Route route,double pixels)
+    {
+        var size=speedSizes[route.Reverse?route.Map.B:route.Map.A];
+        bool vertical=Transition.Vertical(route.Edge);
+        double mmPerPixel=vertical ? size.Width/(double)route.Source.Width : size.Height/(double)route.Source.Height;
+        gapProgress+=pixels*mmPerPixel;
+        var distance=settings.Gaps[GapSettings.Key(route.Map.A,route.Map.B)].EdgeDistanceMm!.Value;
+        if(gapProgress+1e-9<(double)distance)return gapAnchor;
+        pendingGap=null; gapProgress=0;
+        return gapLanding;
     }
     internal bool IsRunning=>handle!=IntPtr.Zero;
     internal event Action<MouseBridge,Exception>? Faulted;
@@ -116,7 +171,74 @@ internal sealed class MouseBridge : IDisposable
             _ => new Point(t.Left + mapped, t.Top + 1)
         };
     }
-    internal static Route? SelectRoute(List<Route> routes, Point from, Point to, out Point? point)
+    // Project a diagonal ray through the empty corner between two calibrated edges.
+    // "along" runs parallel to the seam; depth grows from the seam into the target.
+    private static bool CornerEntry(Route route, Point from, Point to, out Point landing, out double travel)
+    {
+        landing = default;
+        travel = 0;
+        var s = route.Source;
+        if (!s.Contains(from) || (s.Contains(to) && to.X != s.Left && to.X != s.Right-1 &&
+            to.Y != s.Top && to.Y != s.Bottom-1)) return false;
+        return ProjectCorner(route, from, to.X-from.X, to.Y-from.Y, out landing, out travel);
+    }
+
+    internal static bool ProjectCorner(Route route, Point from, double dx, double dy, out Point landing, out double travel)
+    {
+        landing = default;
+        travel = 0;
+        var s = route.Source;
+        var t = route.Target;
+        bool vertical = Transition.Vertical(route.Edge);
+        bool forward = route.Edge is Edge.Right or Edge.Bottom;
+        int along = vertical ? from.Y-s.Top : from.X-s.Left;
+        double lateral = vertical ? dy : dx;
+        double normal = (vertical ? dx : dy) * (forward ? 1 : -1);
+        if (normal <= 0 || lateral == 0) return false;
+        int remaining = route.Edge switch { Edge.Left => from.X-s.Left, Edge.Right => s.Right-1-from.X,
+            Edge.Top => from.Y-s.Top, _ => s.Bottom-1-from.Y };
+        int sourceLast = (vertical ? s.Height : s.Width)-1;
+        int targetLast = (vertical ? t.Height : t.Width)-1;
+        double seamTime = remaining / (double)normal;
+        double seam = along + lateral * seamTime;
+        var map = route.Map;
+        int start = route.Reverse ? map.StartB : map.StartA, end = route.Reverse ? map.EndB : map.EndA;
+        int targetStart = route.Reverse ? map.StartA : map.StartB, targetEnd = route.Reverse ? map.EndA : map.EndB;
+        double scale = (targetEnd-targetStart)/(double)(end-start);
+        double position = targetStart + (seam-start)*scale;
+        double depth = 0;
+        travel = seamTime;
+        if (seam < 0 || seam > sourceLast)
+        {
+            // Leaving the narrow screen through its side toward the wider neighbor.
+            int side = lateral < 0 ? 0 : sourceLast;
+            if ((side-along)/(double)lateral > 1 || position < 0 || position > targetLast) return false;
+        }
+        else
+        {
+            // Leaving the wider screen outside the narrow screen's footprint.
+            if (seamTime > 1) return false;
+            bool before = position < 0;
+            if (before ? lateral <= 0 : position <= targetLast || lateral >= 0)
+                return false;
+            double side = before ? 0 : targetLast;
+            double extraTime = (side-position)/(scale*lateral);
+            depth = extraTime*normal*scale;
+            if (depth > (vertical ? t.Width : t.Height)-1) return false;
+            travel += extraTime;
+            position = side;
+        }
+        int offset = (int)Math.Round(position);
+        int inset = Math.Max(1,(int)Math.Round(depth));
+        var entry = route.Edge switch {
+            Edge.Left => new Point(t.Right-1-inset,t.Top+offset), Edge.Right => new Point(t.Left+inset,t.Top+offset),
+            Edge.Top => new Point(t.Left+offset,t.Bottom-1-inset), _ => new Point(t.Left+offset,t.Top+inset)
+        };
+        landing = new Point(Math.Clamp(entry.X,t.Left+1,t.Right-2), Math.Clamp(entry.Y,t.Top+1,t.Bottom-2));
+        return true;
+    }
+
+    internal static Route? SelectRoute(List<Route> routes, Point from, Point to, out Point? point, bool crossCorners = false)
     {
         Route? fallback = null;
         point = null;
@@ -129,6 +251,17 @@ internal sealed class MouseBridge : IDisposable
                 return route;
             }
             if (fallback == null) { fallback = route; point = candidate; }
+        }
+        if (crossCorners)
+        {
+            double nearest = double.PositiveInfinity;
+            foreach (var route in routes)
+            {
+                if (!CornerEntry(route, from, to, out var entry, out double travel) || travel >= nearest) continue;
+                nearest = travel;
+                point = entry;
+                fallback = route;
+            }
         }
         return fallback;
     }
@@ -178,14 +311,14 @@ internal sealed class MouseBridge : IDisposable
                 if (expected == position) { Trace("pass_expected"); expected = null; previous = position; return CallNextHookEx(handle, code, message, data); }
                 if ((item.Flags & 1) != 0) { RestoreGapCursor(); pendingGap = null; gapProgress = 0; Trace("pass_injected"); previous = position; return CallNextHookEx(handle, code, message, data); }
                 var raw = position;
-                if (!GetCursorPos(out var observed) ||
-                    !InputIsContinuous(previous, observed, displays.Select(display => display.Bounds)))
+                bool observedValid=GetCursorPos(out var observed);
+                if (!observedValid || !InputIsContinuous(previous, observed, displays.Select(display => display.Bounds)))
                 {
                     RestoreGapCursor(); pendingGap = null; gapProgress = 0;
                     remainderX = remainderY = 0; expected = null;
                     BridgeTrace.Write("input_source_rebased", new { cached = previous, observed, raw });
                     Trace("pass_discontinuous_source");
-                    previous = raw;
+                    previous = observedValid && !displays.Any(m=>m.Bounds.Contains(raw)) ? observed : raw;
                     return CallNextHookEx(handle, code, message, data);
                 }
                 var current = displays.FirstOrDefault(m => m.Bounds.Contains(previous));
@@ -201,21 +334,9 @@ internal sealed class MouseBridge : IDisposable
                         manual * DesktopSpeedFactor(SpeedFactor(current.Bounds.Width, (decimal)size.Width, primary.Bounds.Width, (decimal)reference.Width), current.DpiX, primary.DpiX, windowsPointerPrecision),
                         manual * DesktopSpeedFactor(SpeedFactor(current.Bounds.Height, (decimal)size.Height, primary.Bounds.Height, (decimal)reference.Height), current.DpiY, primary.DpiY, windowsPointerPrecision), ref remainderX, ref remainderY);
                 }
-                Point? destinationPoint = null;
-                selectedRoute = SelectRoute(routes, previous, position, out mappedPoint);
-                if (selectedRoute != null && mappedPoint is Point point)
-                {
-                    destinationPoint = Compensate(selectedRoute, point, position);
-                    if (selectedRoute.Target.Contains(destinationPoint.Value))
-                    {
-                        remainderX = 0; remainderY = 0;
-                    }
-                }
-                if (destinationPoint is null && pendingGap is not null)
-                {
-                    bool retreat = pendingGap.Edge switch { Edge.Left => position.X > previous.X, Edge.Right => position.X < previous.X, Edge.Top => position.Y > previous.Y, _ => position.Y < previous.Y };
-                    if (retreat || !pendingGap.Source.Contains(previous)) { pendingGap = null; gapProgress = 0; }
-                }
+                Point? destinationPoint=ResolveMove(previous,position,out selectedRoute,out mappedPoint);
+                if(destinationPoint is Point arrived && selectedRoute?.Target.Contains(arrived)==true)
+                    remainderX=remainderY=0;
                 if (destinationPoint is null && raw != position && current is not null)
                     destinationPoint = new Point(Math.Clamp(position.X, current.Bounds.Left, current.Bounds.Right - 1), Math.Clamp(position.Y, current.Bounds.Top, current.Bounds.Bottom - 1));
                 if (destinationPoint is Point final)
@@ -231,7 +352,7 @@ internal sealed class MouseBridge : IDisposable
                     if (moved) { previous = final; expected = final; return (IntPtr)1; }
                 }
                 else { if (pendingGap is null) RestoreGapCursor(); Trace("pass_unmapped"); }
-                previous = raw;
+                previous = displays.Any(m=>m.Bounds.Contains(raw)) ? raw : observed;
             }
             catch (Exception ex) { Fail(ex); }
         }

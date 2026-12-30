@@ -118,6 +118,9 @@ public sealed partial class LiveMain : ThemedForm
     private readonly CheckBox optimize = new BridgeSwitch() { Text = "Optimize mouse speed", AutoSize = true };
     private readonly CheckBox useGap = new BridgeSwitch() { Text = "Use physical gap", AutoSize = true };
     internal Func<Transition, string, string?, decimal?>? DiagnosticGapEditor;
+    private readonly RoundedButton undoMove = new() { Dock=DockStyle.Right, Enabled=false };
+    private Action? restoreMove;
+    private readonly BridgeSwitch cornerCrossing = new() { Dock = DockStyle.Right };
     internal void SelectGapMode(bool value) => useGap.Checked = value;
     private readonly System.Windows.Forms.Timer notice = new() { Interval = 3500 };
     private readonly System.Windows.Forms.Timer resourceTimer = new() { Interval = 2000 };
@@ -125,7 +128,7 @@ public sealed partial class LiveMain : ThemedForm
     private readonly SmoothLabel resources = new() { Dock = DockStyle.Top, Height = 48, TextAlign = ContentAlignment.MiddleLeft, Padding = Padding.Empty, Text = "CPU: —    RAM: —    Background CPU: —" };
     
     internal readonly DetailIconButton resourceInfo=new(){Cursor=Cursors.Hand};
-    private readonly DetailIconButton updateCheck=new(){RefreshIcon=true,Enabled=false,Visible=false,TabStop=false};
+    private readonly DetailIconButton updateCheck=new(){RefreshIcon=true,TabStop=true};
     internal readonly ResourceExplanationLabel resourceExplanation=new(){HighlightResources=true,Dock=DockStyle.None,Height=150,Padding=new Padding(14),BackColor=AppTheme.Surface,Visible=false};
     private bool resourcesActive, backgroundSample;
     private double? backgroundCpu;
@@ -211,6 +214,7 @@ public sealed partial class LiveMain : ThemedForm
         var aboutBottom=new Panel{Dock=DockStyle.Bottom,Height=84};
         var aboutSupport=new Panel{Dock=DockStyle.Right,Width=240};
         var versionRow=new Panel{Dock=DockStyle.Bottom,Height=34};
+        updateCheck.Click += CheckForUpdates;
         updateCheck.Dock=DockStyle.Right;updateCheck.Width=32;aboutVersion.Dock=DockStyle.Fill;aboutVersion.Padding=new Padding(0,0,10,0);versionRow.Controls.AddRange([aboutVersion,updateCheck]);
         versionRow.Dock=DockStyle.Right;versionRow.Width=240;
         resources.Dock=DockStyle.Fill;resources.TextAlign=ContentAlignment.BottomLeft;resources.Padding=new Padding(0,0,0,6);
@@ -302,7 +306,20 @@ public sealed partial class LiveMain : ThemedForm
         menu.Items.Add("Close program", null, (_, _) => { exitRequested = true; Close(); });
         tray.ContextMenuStrip = menu;
         tray.DoubleClick += (_, _) => { Show(); WindowState = FormWindowState.Normal; Activate(); };
-        var screenInfo=new InformationBand(status){Height=64,Padding=new Padding(0,0,0,12),JoinNavigation=true};
+        var diagramOptions = new Panel { BackColor = AppTheme.Surface };
+        status.Dock = DockStyle.Fill;
+        diagramOptions.Controls.Add(status);
+        diagramOptions.Controls.Add(undoMove);
+        diagramOptions.Controls.Add(cornerCrossing);
+        undoMove.Click += (_,_) => restoreMove?.Invoke();
+        cornerCrossing.CheckedChanged += (_, _) =>
+        {
+            if (updating) return;
+            config.CornerCrossing = cornerCrossing.Checked;
+            RefreshCornerGuides();
+            Save();
+        };
+        var screenInfo=new InformationBand(diagramOptions){Height=64,Padding=new Padding(0,0,0,12),JoinNavigation=true};
         screenInfo.Margin=Padding.Empty;
         screensPage.Controls.AddRange([canvas, screenInfo]);
         // The same tab row is present before and after choosing a monitor.
@@ -332,10 +349,15 @@ public sealed partial class LiveMain : ThemedForm
             status.Text = UiText.Pick("Screens cannot overlap. The previous position was restored.", "Ekranai negali persidengti. Ankstesnė padėtis atkurta.", "Экраны не могут перекрываться. Прежнее положение восстановлено.");
             notice.Stop(); notice.Start();
         };
-        enabled.CheckedChanged += (_, _) => { if (!updating) { if (!diagnostics) BridgeTrace.Write("enabled_requested", new { enabled = enabled.Checked }); config.BridgeEnabled = enabled.Checked; if(enabled.Checked)config.TopologyReviewRequired=false; if (recovery.Pending && enabled.Checked && !recovery.Suspended) BeginRecovery(false); ApplyEngine(); Save(); } };
-        adjust.CheckedChanged += (_, _) => { if (!updating) { if (adjust.Checked && (!enabled.Checked || recovery.Pending)) { adjust.Checked = false; return; } ShowMarkers(); } };
-        canvas.LayoutChanged += (_, _) => { RebuildMaps(); ShowMarkers(); ApplyEngine(); Save(); };
-        canvas.AppearanceChanged += (_, _) => { Save(); ApplyEngine(); };
+        enabled.CheckedChanged += (_, _) => { if (!updating) { ForgetMove(); if (!diagnostics) BridgeTrace.Write("enabled_requested", new { enabled = enabled.Checked }); config.BridgeEnabled = enabled.Checked; if(enabled.Checked)config.TopologyReviewRequired=false; if (recovery.Pending && enabled.Checked && !recovery.Suspended) BeginRecovery(false); ApplyEngine(); Save(); } };
+        adjust.CheckedChanged += (_, _) => { if (!updating) { ForgetMove(); if (adjust.Checked && (!enabled.Checked || recovery.Pending)) { adjust.Checked = false; return; } ShowMarkers(); } };
+        canvas.LayoutChanged += (_, _) =>
+        {
+            var restore=CaptureMoveUndo();
+            RebuildMaps(); ShowMarkers(); ApplyEngine(); Save();
+            restoreMove=restore; undoMove.Enabled=true;
+        };
+        canvas.AppearanceChanged += (_, _) => { ForgetMove(); Save(); ApplyEngine(); };
         Shown += (_, _) => Initialize();
         FormClosing += (_, e) =>
         {
@@ -387,6 +409,11 @@ public sealed partial class LiveMain : ThemedForm
         guide.Back.RefreshLanguage(); AboutBack.RefreshLanguage();
         canvas.Invalidate();
         enabled.Text = UiText.T("Enabled"); ((AdjustButton)adjust).RefreshText();
+        undoMove.Text=UiText.Pick("Undo","Atšaukti","Отменить");
+        undoMove.AccessibleName=UiText.Pick("Undo monitor move","Atšaukti monitoriaus perkėlimą","Отменить перемещение монитора");
+        undoMove.Width=undoMove.GetPreferredSize(Size.Empty).Width;
+        cornerCrossing.Text = UiText.Pick("Cross corners", "Kirsti kampus", "Переход через углы");
+        cornerCrossing.Width = cornerCrossing.GetPreferredSize(Size.Empty).Width;
         optimize.Text = UiText.T("Optimize mouse speed"); useGap.Text = UiText.T("Use physical gap"); startup.Text = UiText.T("Start with Windows");
         help.Text = UiText.T("How to use");
         guide.RefreshLanguage();
@@ -399,7 +426,7 @@ public sealed partial class LiveMain : ThemedForm
         copyNotice.Stop();copyEmail.Text=UiText.Pick("Copy","Kopijuoti","Копировать");
         contactText.Text=UiText.Pick("Write to me if you have problems or suggestions. I will do my best to help.","Parašykite man, jei kilo problemų ar turite pasiūlymų. Pasistengsiu padėti.","Напишите мне, если возникли проблемы или есть предложения. Постараюсь помочь.");
         resourceInfo.AccessibleName=UiText.Pick("Explain resource readings","Paaiškinti resursų rodmenis","Пояснить показатели ресурсов");
-        updateCheck.AccessibleName=UiText.Pick("Check for updates (not connected yet)","Tikrinti atnaujinimus (dar neprijungta)","Проверить обновления (пока недоступно)");
+        updateCheck.AccessibleName=UiText.Pick("Check for updates","Tikrinti atnaujinimus","Проверить обновления");
         resourceExplanation.Text=UiText.Pick("CPU: this program’s share of total processor capacity.\nRAM: memory currently in use, in megabytes (MB)\nAverage background CPU: calculated when the window reopens, from CPU time accumulated by Windows while it was hidden. No periodic sampling runs while hidden.","CPU: šios programos naudojama bendro procesoriaus pajėgumo dalis.\nRAM: naudojama darbinė atmintis megabaitais (MB)\nVid. CPU fone: apskaičiuojamas vėl atidarius langą pagal „Windows“ sukauptą procesoriaus laiką, kol langas buvo paslėptas. Paslėpus periodinis matavimas nevyksta.","CPU: доля общей мощности процессора, используемая программой.\nRAM: рабочая память в мегабайтах (MB)\nСредняя фоновая нагрузка: вычисляется при открытии окна по времени CPU, накопленному Windows, пока окно было скрыто. В фоне периодических измерений нет.");
         if (tray.ContextMenuStrip is { } menu)
             {
@@ -425,7 +452,7 @@ public sealed partial class LiveMain : ThemedForm
         foreach (var m in monitors) canvas.Positions[m.DeviceName] = config.MonitorPositions.GetValueOrDefault(m.DeviceName, m.Bounds.Location);
         RebuildMaps(); canvas.Invalidate();
         config.BridgeEnabled = !config.TopologyReviewRequired && config.BridgeEnabled;
-        updating = true; enabled.Checked = config.BridgeEnabled; adjust.Checked = false; optimize.Checked = config.OptimizeMouseSpeed; useGap.Checked = config.UsePhysicalGap; updating = false;
+        updating = true; enabled.Checked = config.BridgeEnabled; adjust.Checked = false; optimize.Checked = config.OptimizeMouseSpeed; useGap.Checked = config.UsePhysicalGap; cornerCrossing.Checked = config.CornerCrossing; updating = false;
         if (!diagnostics) BridgeTrace.Write("startup_state", new { config.BridgeEnabled, config.OptimizeMouseSpeed, config.UsePhysicalGap, displays = monitors.Select(m => new { m.DeviceName, m.Bounds, m.DpiX, m.DpiY }) });
         recovery.SetBaseline(monitors);
         initialized = true;
@@ -468,9 +495,43 @@ public sealed partial class LiveMain : ThemedForm
         }
         return result;
     }
+    private void ForgetMove()
+    {
+        restoreMove=null;
+        undoMove.Enabled=false;
+    }
+
+    private Action CaptureMoveUndo()
+    {
+        // The saved configuration still describes the layout before this accepted drop.
+        var positions=new Dictionary<string,Point>(config.MonitorPositions);
+        var diagram=new Dictionary<string,PointF>(config.DiagramPositions);
+        var connections=config.Connections?.Select(l=>l.Copy()).ToList();
+        var automatic=config.AutomaticConnections?.Select(l=>l.Copy()).ToList();
+        var disabled=config.DisabledConnections.Select(l=>l.Copy()).ToList();
+        var transitions=config.Transitions.ToList();
+        var calibration=config.SavedTransitions.ToList();
+        bool wasEnabled=config.BridgeEnabled, usedGap=config.UsePhysicalGap, review=config.TopologyReviewRequired;
+        return () =>
+        {
+            ForgetMove();
+            config.MonitorPositions=positions; config.DiagramPositions=diagram;
+            canvas.Positions.Clear(); canvas.DiagramPositions.Clear();
+            foreach(var m in monitors) canvas.Positions[m.DeviceName]=positions.GetValueOrDefault(m.DeviceName,m.Bounds.Location);
+            foreach(var pair in diagram) canvas.DiagramPositions[pair.Key]=pair.Value;
+            config.Connections=connections; config.AutomaticConnections=automatic; config.DisabledConnections=disabled;
+            config.Transitions=transitions; config.SavedTransitions=calibration;
+            config.TopologyReviewRequired=review; config.BridgeEnabled=wasEnabled; config.UsePhysicalGap=usedGap;
+            updating=true; enabled.Checked=wasEnabled; useGap.Checked=usedGap; updating=false;
+            canvas.ConfigureGaps(transitions,config.Gaps,usedGap);
+            ShowMarkers(); ApplyEngine(); Save(); canvas.Invalidate();
+        };
+    }
+
     private void RebuildMaps()
     {
         markers?.Dispose(); markers = null;
+        ForgetMove();
         var previous=config.Transitions;
         var suggested = MonitorTopology.Suggest(canvas);
         var oldAutomatic = config.AutomaticConnections ?? MonitorTopology.LegacySuggestions(canvas);
@@ -566,6 +627,7 @@ public sealed partial class LiveMain : ThemedForm
     private void CommitGapMode(bool value)
     {
         updating=true; useGap.Checked=value; updating=false;
+        ForgetMove();
         config.UsePhysicalGap=value; canvas.ConfigureGaps(config.Transitions,config.Gaps,value); Save(); ApplyEngine();
         if(!diagnostics)BridgeTrace.Write("gap_mode",new{enabled=value});
     }
@@ -639,11 +701,16 @@ public sealed partial class LiveMain : ThemedForm
             UpdateIssue();UpdateActivity();AnnounceIssue(saveFailure);
         }
     }
+    private void RefreshCornerGuides()
+    {
+        canvas.SetCornerGuides(enabled.Checked && !recovery.Pending && !dragging,
+            config.Transitions, monitors, config.CornerCrossing);
+    }
     private void ApplyEngine()
     {
         if (recovery.Pending) { StopEngine(); UpdateStatus(); return; }
-        if (diagnostics) { if (!closing && enabled.Checked && !dragging) DiagnosticEngineStarts++; UpdateActivity(); return; }
-        if (dragging && enabled.Checked && !closing) { bridge?.Dispose(); bridge = null; return; }
+        if (diagnostics) { if (!closing && enabled.Checked && !dragging) DiagnosticEngineStarts++; RefreshCornerGuides(); UpdateActivity(); return; }
+        if (dragging && enabled.Checked && !closing) { bridge?.Dispose(); bridge = null; RefreshCornerGuides(); return; }
         StopEngine();
         if (closing || !enabled.Checked || dragging) { if(!config.BridgeEnabled)engineFailure=null;UpdateStatus(); return; }
         try
@@ -651,7 +718,7 @@ public sealed partial class LiveMain : ThemedForm
             if (config.Transitions.Count == 0) throw new InvalidOperationException("Place screens beside each other to create a connection.");
             hotkey = RegisterHotKey(Handle, 912, 0x4003, 0x7B);
             if (!hotkey) throw new InvalidOperationException("Ctrl + Alt + F12 is unavailable.");
-            bridge = new MouseBridge(config.Transitions, monitors, config);bridge.Faulted+=EngineFailed; bridge.Start();engineFailure=null; UpdateStatus();
+            bridge = new MouseBridge(config.Transitions, monitors, config);bridge.Faulted+=EngineFailed; bridge.Start();engineFailure=null; RefreshCornerGuides(); UpdateStatus();
             BridgeTrace.Write("engine_started", new { config.OptimizeMouseSpeed, config.UsePhysicalGap });
         }
         catch (Exception ex)
@@ -664,6 +731,7 @@ public sealed partial class LiveMain : ThemedForm
     private bool recoveryNotified;
     private void BeginRecovery(bool suspended)
     {
+        ForgetMove();
         recovery.Begin(suspended); recoveryNotified=false; recoveryTimer.Stop(); recoveryTimer.Interval=1000; displayEditor?.Close(); gapEditor?.Close();
         notice.Stop(); markers?.Dispose(); markers = null;
         if (escapeKey) { UnregisterHotKey(Handle, 913); escapeKey = false; }
@@ -707,6 +775,7 @@ public sealed partial class LiveMain : ThemedForm
     }
     private void StopEngine()
     {
+        canvas.SetCornerGuides(false,config.Transitions,monitors);
         if (bridge is not null && !diagnostics) BridgeTrace.Write("engine_stopped");
         bridge?.Dispose(); bridge = null;
         if (hotkey) { UnregisterHotKey(Handle, 912); hotkey = false; }
@@ -775,3 +844,4 @@ public sealed partial class LiveMain : ThemedForm
     [DllImport("user32.dll")] private static extern bool RegisterHotKey(IntPtr window, int id, uint modifiers, uint key);
     [DllImport("user32.dll")] private static extern bool UnregisterHotKey(IntPtr window, int id);
 }
+
