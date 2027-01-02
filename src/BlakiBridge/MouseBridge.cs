@@ -4,12 +4,80 @@ namespace BlakiBridge;
 
 internal sealed class MouseBridge : IDisposable
 {
-    internal sealed record Route(Rectangle Source, Rectangle Target, Edge Edge, Transition Map, bool Reverse);
+    internal sealed record Route(Rectangle Source, Rectangle Target, Edge Edge, Transition Map, bool Reverse)
+    {
+        internal CornerRange? Before { get; init; }
+        internal CornerRange? After { get; init; }
+    }
+
+    internal sealed record CornerRange(string Key, bool OnSource, double Start, int End, double Limit, double AutomaticFraction)
+    {
+        internal bool Allows(double coordinate) => End>Start ? coordinate<=Limit+1e-7 : coordinate>=Limit-1e-7;
+    }
+
+    internal static Route WithLimits(Route route, MonitorModel source, MonitorModel target,
+        IReadOnlyDictionary<string,double>? limits)
+    {
+        bool vertical=Transition.Vertical(route.Edge);
+        var m=route.Map;
+        int a=route.Reverse?m.StartB:m.StartA, b=route.Reverse?m.EndB:m.EndA;
+        int c=route.Reverse?m.StartA:m.StartB, d=route.Reverse?m.EndA:m.EndB;
+        double scale=(d-c)/(double)(b-a);
+        int last=(vertical?source.Bounds.Height:source.Bounds.Width)-1;
+        int other=(vertical?target.Bounds.Height:target.Bounds.Width)-1;
+        static string Id(MonitorModel display)=>string.IsNullOrWhiteSpace(display.DeviceIdentity)
+            ? display.DeviceName : display.DeviceIdentity;
+        // Both directions use the same physical endpoint on the exposed screen.
+        CornerRange? Range(bool high)
+        {
+            int edge=high?last:0, opposite=high?other:0;
+            double projected=a+(opposite-c)/scale;
+            bool onSource=high ? projected<edge : projected>edge;
+            double start=onSource?projected:c+(edge-a)*scale;
+            int end=onSource?edge:opposite;
+            if(Math.Abs(end-start)<0.5) return null;
+            var wide=onSource?source:target;
+            var narrow=onSource?target:source;
+            var side=onSource?route.Edge:Transition.Opposite(route.Edge);
+            string key=$"{Id(wide)}|{Id(narrow)}|{side}|{high}";
+            // A 45-degree ray advances by one pixel along the seam per pixel of depth.
+            // Convert the narrow screen's depth to the calibrated wide-screen scale.
+            int depth=(vertical?narrow.Bounds.Width:narrow.Bounds.Height)-1;
+            double reach=onSource ? depth/scale : depth*scale;
+            double automatic=Math.Min(1,reach/Math.Abs(end-start));
+            // The canvas needs the entire draggable span even when the current limit is shorter.
+            double fraction=limits==null ? 1 : Math.Clamp(limits.GetValueOrDefault(key,automatic),0,1);
+            return new(key,onSource,start,end,start+(end-start)*fraction,automatic);
+        }
+        return route with { Before=Range(false),After=Range(true) };
+    }
     private readonly List<Route> routes = [];
     private readonly Hook callback;
     private IntPtr handle;
     private Point previous;
     private bool warping;
+    private readonly Rectangle desktop;
+    private bool restricted;
+    [StructLayout(LayoutKind.Sequential)]
+    private struct ClipBounds { public int Left,Top,Right,Bottom; }
+    [DllImport("user32.dll")] private static extern bool GetClipCursor(out ClipBounds bounds);
+
+    internal static Rectangle? ReadClip() => GetClipCursor(out var bounds)
+        ? Rectangle.FromLTRB(bounds.Left,bounds.Top,bounds.Right,bounds.Bottom) : null;
+
+    internal bool PassRestrictedInput(Rectangle? clip,Point raw)
+    {
+        bool locked=clip==null || !clip.Value.Contains(desktop);
+        if(!locked && !restricted) return false;
+        restricted=locked;
+        RestoreGapCursor();
+        expected=null;
+        pendingGap=null;
+        remainderX=remainderY=gapProgress=0;
+        previous=raw;
+        // Rebase on the first free event so releasing a lock cannot trigger a warp.
+        return true;
+    }
     private Point? expected;
     private readonly IReadOnlyList<MonitorModel> displays;
     private readonly BridgeConfig settings;
@@ -28,11 +96,12 @@ internal sealed class MouseBridge : IDisposable
         var mouseSettings = new int[3];
         windowsPointerPrecision = SystemParametersInfo(3, 0, mouseSettings, 0) && mouseSettings[2] != 0;
         callback = OnMouse;
-        routes.AddRange(BuildRoutes(maps, monitors));
+        desktop=monitors.Select(m=>m.Bounds).Aggregate(Rectangle.Union);
+        routes.AddRange(BuildRoutes(maps, monitors, settings.CornerLimits));
         if (routes.Count == 0) throw new InvalidOperationException("Click a screen and finish its alignment first.");
     }
 
-    internal static IEnumerable<Route> BuildRoutes(IEnumerable<Transition> maps, IReadOnlyList<MonitorModel> monitors)
+    internal static IEnumerable<Route> BuildRoutes(IEnumerable<Transition> maps, IReadOnlyList<MonitorModel> monitors, IReadOnlyDictionary<string,double>? limits=null)
     {
         foreach (var map in maps)
         {
@@ -40,8 +109,10 @@ internal sealed class MouseBridge : IDisposable
             var b = monitors.FirstOrDefault(m => m.DeviceName == map.B);
             if (!map.Valid || a is null || b is null || a.Bounds.Size != map.SizeA || b.Bounds.Size != map.SizeB)
                 throw new InvalidOperationException("Display setup changed. Align your screens again.");
-            yield return new(a.Bounds, b.Bounds, map.Side, map, false);
-            yield return new(b.Bounds, a.Bounds, Transition.Opposite(map.Side), map, true);
+            var forward=new Route(a.Bounds,b.Bounds,map.Side,map,false);
+            var backward=new Route(b.Bounds,a.Bounds,Transition.Opposite(map.Side),map,true);
+            yield return WithLimits(forward,a,b,limits);
+            yield return WithLimits(backward,b,a,limits);
         }
     }
     internal static double SpeedFactor(int pixels, decimal millimeters, int referencePixels, decimal referenceMillimeters)
@@ -210,6 +281,8 @@ internal sealed class MouseBridge : IDisposable
         travel = seamTime;
         if (seam < 0 || seam > sourceLast)
         {
+            var range=seam<0?route.Before:route.After;
+            if(range is { OnSource:false } && !range.Allows(position)) return false;
             // Leaving the narrow screen through its side toward the wider neighbor.
             int side = lateral < 0 ? 0 : sourceLast;
             if ((side-along)/(double)lateral > 1 || position < 0 || position > targetLast) return false;
@@ -221,6 +294,8 @@ internal sealed class MouseBridge : IDisposable
             bool before = position < 0;
             if (before ? lateral <= 0 : position <= targetLast || lateral >= 0)
                 return false;
+            var range=before?route.Before:route.After;
+            if(range is { OnSource:true } && !range.Allows(seam)) return false;
             double side = before ? 0 : targetLast;
             double extraTime = (side-position)/(scale*lateral);
             depth = extraTime*normal*scale;
@@ -281,6 +356,8 @@ internal sealed class MouseBridge : IDisposable
             {
                 var item = Marshal.PtrToStructure<MouseData>(data);
                 var position = item.Position;
+                if(PassRestrictedInput(ReadClip(),position))
+                    return CallNextHookEx(handle,code,message,data);
                 if(!BridgeTrace.Detailed && traceWindow.Active)traceWindow.Finish("automatic_diagnostics_complete",previous);
                 bool tracing = BridgeTrace.Detailed && traceWindow.Begin(routes, previous, position, Environment.TickCount64) && BridgeTrace.TakeDetailedSample();
                 long stamp = tracing ? System.Diagnostics.Stopwatch.GetTimestamp() : 0;

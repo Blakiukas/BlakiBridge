@@ -9,10 +9,76 @@ public sealed partial class MonitorCanvas
     private readonly List<(OutlinePoint[] Points, Edge Side)> directPassages = new();
     private readonly HashSet<(int,int)> cornerPairs = new();
     private bool showOutline;
+    internal Dictionary<string,double> Limits = new();
+    internal event Action<string,double?>? CornerChanged;
+    private sealed record HandleSpec(MouseBridge.CornerRange Range,int Wide,int Narrow,Edge Side);
+    private readonly Dictionary<string,HandleSpec> specs=new();
+    private readonly List<(HandleSpec Spec,PointF Center)> grips=new();
+    private HandleSpec? activeGrip;
+    private double previewFraction;
+    private Point gripDown;
+    private bool gripMoved;
+
+    private bool StartGrip(Point at, int clicks)
+    {
+        float radius=10f*DeviceDpi/96;
+        foreach(var grip in grips.OrderBy(g=>Math.Pow(at.X-g.Center.X,2)+Math.Pow(at.Y-g.Center.Y,2)))
+        {
+            if(Math.Pow(at.X-grip.Center.X,2)+Math.Pow(at.Y-grip.Center.Y,2)>radius*radius) break;
+            if(clicks==2)
+            {
+                string key=grip.Spec.Range.Key;
+                if(Limits.ContainsKey(key)) CornerChanged?.Invoke(key,null);
+                return true;
+            }
+            activeGrip=grip.Spec;
+            gripDown=at;
+            gripMoved=false;
+            previewFraction=Limits.GetValueOrDefault(activeGrip.Range.Key,activeGrip.Range.AutomaticFraction);
+            Capture=true;
+            return true;
+        }
+        return false;
+    }
+
+    private void DragGrip(Point at)
+    {
+        if(activeGrip is not { } grip) return;
+        if(!gripMoved && Math.Abs(at.X-gripDown.X)+Math.Abs(at.Y-gripDown.Y)<4) return;
+        gripMoved=true;
+        var rect=_rects[grip.Wide];
+        bool vertical=Transition.Vertical(grip.Side);
+        var bounds=Monitors[grip.Wide].Bounds;
+        double u=vertical?(at.Y-rect.Top)*(bounds.Height-1d)/rect.Height
+                         :(at.X-rect.Left)*(bounds.Width-1d)/rect.Width;
+        var range=grip.Range;
+        previewFraction=Math.Clamp((Math.Round(u)-range.Start)/(range.End-range.Start),0,1);
+        Invalidate();
+    }
+
+    private void FinishGrip(Point at)
+    {
+        if(activeGrip is not { } grip) return;
+        DragGrip(at);
+        activeGrip=null;
+        Capture=false;
+        if(gripMoved && at!=gripDown && previewFraction!=Limits.GetValueOrDefault(grip.Range.Key,grip.Range.AutomaticFraction))
+            CornerChanged?.Invoke(grip.Range.Key,previewFraction);
+        Invalidate();
+    }
+
+    protected override void OnMouseCaptureChanged(EventArgs e)
+    {
+        if(!Capture && activeGrip!=null){activeGrip=null;Invalidate();}
+        base.OnMouseCaptureChanged(e);
+    }
 
     internal void SetCornerGuides(bool enabled, IReadOnlyList<Transition> maps, IReadOnlyList<MonitorModel> monitors, bool corners=false)
     {
         showOutline=enabled;
+        grips.Clear();
+        specs.Clear();
+        if(activeGrip!=null){activeGrip=null;Capture=false;}
         passages.Clear();
         cornerPairs.Clear();
         directPassages.Clear();
@@ -43,6 +109,16 @@ public sealed partial class MonitorCanvas
                     }
                     if(!corners) continue;
                     var edge=new CornerGuideEdge(outgoing,side);
+                    foreach(var span in edge.Spans.Where(span=>span.Route.Edge==side))
+                    {
+                        var route=span.Route;
+                        foreach(var range in new[]{route.Before,route.After})
+                        {
+                            if(range is not {OnSource:true}) continue;
+                            if(range.End==0 ? span.Start>=range.Start : span.End<=range.Start) continue;
+                            specs[range.Key]=new(range,source,Index(route.Target),side);
+                        }
+                    }
                     for(int i=1;i<edge.Cuts.Count;i++)
                     {
                         int a=edge.Cuts[i-1], b=edge.Cuts[i]-1;
@@ -162,10 +238,48 @@ public sealed partial class MonitorCanvas
                 Strip(middle-.5f,middle+.5f,Math.Min(Along(a),Along(c)),Math.Max(Along(b),Along(d)));
             }
         }
+        grips.Clear();
+        var ranges=new List<(HandleSpec Grip,double Limit)>();
+        foreach(var grip in specs.Values)
+        {
+            var range=grip.Range;
+            double fraction=activeGrip==grip?previewFraction:Limits.GetValueOrDefault(range.Key,range.AutomaticFraction);
+            double limit=range.Start+Math.Clamp(fraction,0,1)*(range.End-range.Start);
+            ranges.Add((grip,limit));
+            var wide=Exterior(grip.Wide);
+            bool vertical=Transition.Vertical(grip.Side);
+            float n=grip.Side switch {Edge.Top=>wide.Top,Edge.Bottom=>wide.Bottom,Edge.Left=>wide.Left,_=>wide.Right};
+            var lit=_rects[grip.Wide];
+            var native=Monitors[grip.Wide].Bounds;
+            float u=vertical?lit.Top+(float)limit*lit.Height/(native.Height-1)
+                            :lit.Left+(float)limit*lit.Width/(native.Width-1);
+            var tip=vertical?new PointF(n,u):new PointF(u,n);
+            grips.Add((grip,tip));
+        }
         foreach(var patch in passages)
         {
             if(patch.Any(p=>!_rects.ContainsKey(p.Screen))) continue;
-            var hull=Hull(patch.Select(Diagram));
+            var projected=patch.Select(Diagram).ToArray();
+            bool hidden=false;
+            foreach(var (grip,limit) in ranges)
+            {
+                if(limit==grip.Range.End || !patch.Any(p=>p.Screen==grip.Narrow)) continue;
+                bool vertical=Transition.Vertical(grip.Side);
+                var bounds=Monitors[grip.Wide].Bounds;
+                var rect=_rects[grip.Wide];
+                for(int i=0;i<patch.Length;i++)
+                {
+                    var p=patch[i];
+                    if(p.Screen!=grip.Wide) continue;
+                    int along=vertical?p.Pixel.Y-bounds.Top:p.Pixel.X-bounds.Left;
+                    if(grip.Range.End==0 ? along>=limit : along<=limit) continue;
+                    if(limit==grip.Range.Start){hidden=true;break;}
+                    if(vertical) projected[i].Y=rect.Top+(float)limit*rect.Height/(bounds.Height-1);
+                    else projected[i].X=rect.Left+(float)limit*rect.Width/(bounds.Width-1);
+                }
+            }
+            if(hidden) continue;
+            var hull=Hull(projected);
             if(hull.Length>=3) path.AddPolygon(hull);
         }
         // Clip the interior of the combined footprint so shared edges disappear.
@@ -180,6 +294,15 @@ public sealed partial class MonitorCanvas
         using var pen=new Pen(Color.FromArgb(0,205,255),4f*DeviceDpi/96f+1.5f){LineJoin=LineJoin.Bevel};
         g.DrawPath(pen,path);
         g.Restore(state);
+        float radius=5f*DeviceDpi/96;
+        using var fill=new SolidBrush(pen.Color);
+        using var rim=new Pen(AppTheme.Background,Math.Max(1,radius/3));
+        foreach(var (grip,center) in grips)
+        {
+            var dot=new RectangleF(center.X-radius,center.Y-radius,2*radius,2*radius);
+            g.FillEllipse(grip==activeGrip?Brushes.White:fill,dot);
+            g.DrawEllipse(rim,dot);
+        }
     }
 }
 

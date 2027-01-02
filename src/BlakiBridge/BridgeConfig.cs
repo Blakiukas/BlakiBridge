@@ -4,6 +4,9 @@ namespace BlakiBridge;
 
 public sealed class BridgeConfig
 {
+    public bool DailyUpdateChecks { get; set; } = true;
+    public DateTimeOffset? LastUpdateCheckUtc { get; set; }
+    public string LastUpdateNotice { get; set; } = "";
     public bool? WelcomeGuideShown { get; set; }
     public bool MouseControlAdviceShown { get; set; }
     public string Language { get; set; } = "EN";
@@ -14,6 +17,7 @@ public sealed class BridgeConfig
     public Dictionary<string, decimal> MouseSpeedPercent { get; set; } = new();
     internal readonly Dictionary<string, decimal> MouseSpeedPreview = new();
     internal double MouseSpeedFactor(string device) => (double)Math.Clamp(MouseSpeedPreview.GetValueOrDefault(device, MouseSpeedPercent.GetValueOrDefault(device, 100m)), 25m, 300m) / 100;
+    public Dictionary<string,double> CornerLimits { get; set; } = new();
     public bool CornerCrossing { get; set; }
     public bool UsePhysicalGap { get; set; }
     public Dictionary<string, DisplayMeasurements> Measurements { get; set; } = new();
@@ -35,6 +39,7 @@ public sealed class BridgeConfig
         try
         {
             var result = JsonSerializer.Deserialize<BridgeConfig>(File.ReadAllText(path)) ?? new();
+            result.CornerLimits ??= new();
             result.MonitorPositions ??= new();
             result.MouseSpeedPercent ??= new(); result.Measurements ??= new(); result.Gaps ??= new();
             result.DiagramWidths ??= new(); result.DiagramPositions ??= new();
@@ -48,7 +53,8 @@ public sealed class BridgeConfig
             try
             {
                 var result = JsonSerializer.Deserialize<BridgeConfig>(File.ReadAllText(path + ".bak")) ?? new();
-                result.MonitorPositions ??= new();
+                result.CornerLimits ??= new();
+            result.MonitorPositions ??= new();
                 result.MouseSpeedPercent ??= new(); result.Measurements ??= new(); result.Gaps ??= new();
                 result.DiagramWidths ??= new(); result.DiagramPositions ??= new();
                 result.Connections=result.Connections?.Where(l=>l!=null && l.A!=l.B && !string.IsNullOrEmpty(l.A) && !string.IsNullOrEmpty(l.B) && Enum.IsDefined(l.Side)).DistinctBy(l=>GapSettings.Key(l.A,l.B)).ToList();

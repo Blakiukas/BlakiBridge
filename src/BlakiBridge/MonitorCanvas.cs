@@ -58,8 +58,10 @@ public sealed partial class MonitorCanvas : Control
     public event Action? MoveRejected;
     internal int SelectedIndex => selected;
     public event Action<int>? DisplayDoubleClicked;
+    private bool gripDoubleClick;
     protected override void OnMouseDoubleClick(MouseEventArgs e)
     {
+        if(gripDoubleClick){gripDoubleClick=false;return;}
         base.OnMouseDoubleClick(e);
         if (GapAt(e.Location) is not null) return;
         if (e.Button == MouseButtons.Left)
@@ -186,6 +188,12 @@ public sealed partial class MonitorCanvas : Control
     protected override void OnMouseDown(MouseEventArgs e)
     {
         if (e.Button != MouseButtons.Left) return;
+        gripDoubleClick=false;
+        if(StartGrip(e.Location,e.Clicks))
+        {
+            gripDoubleClick=e.Clicks==2;
+            return;
+        }
         savedPositions = new(Positions); savedDiagram = new(DiagramPositions); savedWidths = new(ManualWidths);
         foreach (var pair in _rects.Reverse()) if (pair.Value.Contains(e.Location))
         { _dragIndex = pair.Key; selected = pair.Key; mouseStart = e.Location; positionStart = Positions.GetValueOrDefault(Monitors[_dragIndex].DeviceName, Monitors[_dragIndex].Bounds.Location); diagramStart = DiagramPosition(Monitors[_dragIndex]); widthStart = DisplaySize(Monitors[_dragIndex]).Width; resizing = e.X >= pair.Value.Right - 24 && e.Y >= pair.Value.Bottom - 24; dragScale = viewScale; moved = false; Capture = true; Invalidate(); DisplaySelected?.Invoke(selected); break; }
@@ -193,6 +201,7 @@ public sealed partial class MonitorCanvas : Control
 
     protected override void OnMouseMove(MouseEventArgs e)
     {
+        if(activeGrip!=null){DragGrip(e.Location);return;}
         if (_dragIndex < 0 || !Capture)
         {
 
@@ -219,6 +228,7 @@ public sealed partial class MonitorCanvas : Control
 
     protected override void OnMouseUp(MouseEventArgs e)
     {
+        if(activeGrip!=null){FinishGrip(e.Location);return;}
         int clicked = _dragIndex;
         if (clicked >= 0 && moved && HasOverlap(clicked))
         {
@@ -233,6 +243,7 @@ public sealed partial class MonitorCanvas : Control
     }
     internal void CancelInteraction()
     {
+        activeGrip=null;
         if (_dragIndex >= 0)
         {
             if (savedPositions is not null) { Positions.Clear(); foreach (var pair in savedPositions) Positions.Add(pair.Key, pair.Value); }

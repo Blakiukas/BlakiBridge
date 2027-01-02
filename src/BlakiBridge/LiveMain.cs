@@ -73,7 +73,7 @@ public sealed partial class LiveMain : ThemedForm
     private readonly Panel aboutPage = new() { Dock = DockStyle.Fill, Padding = new Padding(22,12,22,12), AutoScroll = false, Visible = false };
     private readonly ResourceExplanationLabel aboutTitle=new(){Dock=DockStyle.Fill,TextAlign=ContentAlignment.MiddleLeft,Padding=new Padding(16,0,0,0),Font=new Font("Segoe UI",11,FontStyle.Bold)};
     private readonly ResourceExplanationLabel aboutEmergency=new(){Dock=DockStyle.Right,Width=420,TextAlign=ContentAlignment.MiddleRight};
-    private readonly SmoothLabel aboutVersion=new(){Dock=DockStyle.Bottom,Height=30,TextAlign=ContentAlignment.MiddleRight};
+    private readonly SmoothLabel aboutVersion=new(){ForeColor=Color.FromArgb(112,202,255),Dock=DockStyle.Bottom,Height=30,TextAlign=ContentAlignment.MiddleRight};
     internal readonly SmoothLabel contactText=new(){Dock=DockStyle.Fill,TextAlign=ContentAlignment.MiddleLeft,Padding=new Padding(8,0,0,0)};
     internal readonly RoundedButton copyEmail=new(){AutoSize=true,Text="Kopijuoti",Margin=new Padding(10,0,0,0)};
     private readonly System.Windows.Forms.Timer copyNotice=new(){Interval=1800};
@@ -92,7 +92,7 @@ public sealed partial class LiveMain : ThemedForm
     internal Control ActivityControl => activity;
     private readonly UserGuide guide = new() { Dock = DockStyle.Fill, Visible = false };
     private readonly RoundedButton help = new() { Text = "How to use", AutoSize = true, FlatStyle = FlatStyle.Flat, Padding = new Padding(10, 5, 10, 5), BackColor = AppTheme.Background };
-    internal readonly RoundedButton uninstall=new(){AutoSize=true,Cursor=Cursors.Hand};
+    internal readonly RoundedButton uninstall=new(){LabelColor=Color.FromArgb(255,100,100),AutoSize=true,Cursor=Cursors.Hand};
     private readonly LanguageBox language = new();
     internal void SelectLanguage(string value) => language.SelectedItem = value;
     internal LanguageBox LanguageControl => language;
@@ -215,6 +215,13 @@ public sealed partial class LiveMain : ThemedForm
         var aboutSupport=new Panel{Dock=DockStyle.Right,Width=240};
         var versionRow=new Panel{Dock=DockStyle.Bottom,Height=34};
         updateCheck.Click += CheckForUpdates;
+        dailyUpdates.Checked=config.DailyUpdateChecks;
+        dailyUpdates.CheckedChanged+=(_,_)=>{
+            config.DailyUpdateChecks=dailyUpdates.Checked;
+            ScheduleUpdates();
+            Save();
+        };
+        updateTimer.Tick+=CheckInBackground;
         updateCheck.Dock=DockStyle.Right;updateCheck.Width=32;aboutVersion.Dock=DockStyle.Fill;aboutVersion.Padding=new Padding(0,0,10,0);versionRow.Controls.AddRange([aboutVersion,updateCheck]);
         versionRow.Dock=DockStyle.Right;versionRow.Width=240;
         resources.Dock=DockStyle.Fill;resources.TextAlign=ContentAlignment.BottomLeft;resources.Padding=new Padding(0,0,0,6);
@@ -231,10 +238,28 @@ public sealed partial class LiveMain : ThemedForm
         var copyright=new SmoothLabel{Text="© 2026 Blakiukas",CenterCapHeight=true,Dock=DockStyle.Fill,TextAlign=ContentAlignment.MiddleLeft};
         uninstall.Visible=InstalledApp.CanUninstall;
         uninstall.Click+=(_,_)=>InstalledApp.Uninstall();
-        copyright.Dock=DockStyle.Left;copyright.Width=160;uninstall.Dock=DockStyle.Right;
-        var uninstallHost=new Panel{Dock=DockStyle.Right,Width=180,Visible=InstalledApp.CanUninstall};uninstallHost.Controls.Add(uninstall);
-        uninstallHost.Layout+=(_,_)=>{var z=uninstall.GetPreferredSize(Size.Empty);uninstall.SetBounds(uninstallHost.Width-z.Width,(uninstallHost.Height-z.Height)/2,z.Width,z.Height);};uninstall.Dock=DockStyle.None;
-        supportArea.Controls.AddRange([copyright,uninstallHost,supportRow]);aboutBottom.Controls.AddRange([supportArea,readingsFrame]);
+        copyright.Dock=DockStyle.Left;copyright.Width=160;
+        var updateRow=new Panel{Dock=DockStyle.Fill};
+        dailyUpdates.Dock=DockStyle.None;
+        updateRow.Controls.AddRange([dailyUpdates,uninstall]);
+        void FitUpdateRow()
+        {
+            var size=uninstall.GetPreferredSize(Size.Empty);
+            int right=updateRow.ClientSize.Width;
+            int height=updateRow.ClientSize.Height;
+            if(uninstall.Visible)
+            {
+                uninstall.SetBounds(right-size.Width,(height-size.Height)/2,size.Width,size.Height);
+                right=uninstall.Left-LogicalToDeviceUnits(32);
+            }
+            var width=dailyUpdates.GetPreferredSize(Size.Empty).Width;
+            int switchHeight=dailyUpdates.GetPreferredSize(Size.Empty).Height;
+            dailyUpdates.SetBounds(Math.Max(0,right-width),(height-switchHeight)/2,width,switchHeight);
+        }
+        updateRow.Layout+=(_,_)=>FitUpdateRow();
+        uninstall.VisibleChanged+=(_,_)=>FitUpdateRow();
+        dailyUpdates.TextChanged+=(_,_)=>FitUpdateRow();
+        supportArea.Controls.AddRange([updateRow,copyright,supportRow]);aboutBottom.Controls.AddRange([supportArea,readingsFrame]);
         activityText.CenterCapHeight=true;activity.Controls.AddRange([activityDot, activityText]);
         var aboutNavigation = new Panel { Dock = DockStyle.Top, Height = 44 };
         AboutBack.Dock=DockStyle.Left;aboutEmergency.Padding=new Padding(10,0,10,0);
@@ -343,6 +368,24 @@ public sealed partial class LiveMain : ThemedForm
             if (updating) return;
             config.OptimizeMouseSpeed = optimize.Checked; displayEditor?.SetSpeedEnabled(optimize.Checked); ApplyEngine(); Save();
         };
+        canvas.Limits=config.CornerLimits;
+        canvas.CornerChanged += (key,fraction) =>
+        {
+            bool existed=config.CornerLimits.TryGetValue(key,out double original);
+            if(fraction.HasValue) config.CornerLimits[key]=fraction.Value;
+            else config.CornerLimits.Remove(key);
+            restoreMove=()=>
+            {
+                ForgetMove();
+                if(existed) config.CornerLimits[key]=original;
+                else config.CornerLimits.Remove(key);
+                ApplyEngine();
+                Save();
+            };
+            undoMove.Enabled=true;
+            ApplyEngine();
+            Save();
+        };
         canvas.DisplaySelected += SelectDisplay;
         canvas.MoveRejected += () =>
         {
@@ -368,7 +411,7 @@ public sealed partial class LiveMain : ThemedForm
                 tray.ShowBalloonTip(2500, UiText.T("BlakiBridge is still running"), UiText.Pick("Open it from the system tray. Use Close program to stop it completely.", "Atidarykite iš sistemos dėklo. Norėdami visiškai uždaryti, pasirinkite Uždaryti programą.", "Откройте из системного трея. Для полного выхода выберите Закрыть программу."), ToolTipIcon.Info);
                 return;
             }
-            closing = true; recoveryTimer.Stop(); markers?.Dispose(); markers = null; Save(); StopEngine(); if (escapeKey) UnregisterHotKey(Handle, 913); notice.Dispose(); resourceTimer.Dispose(); resourceMeter.Dispose();  tray.Dispose();
+            closing = true; updateTimer.Dispose(); recoveryTimer.Stop(); markers?.Dispose(); markers = null; Save(); StopEngine(); if (escapeKey) UnregisterHotKey(Handle, 913); notice.Dispose(); resourceTimer.Dispose(); resourceMeter.Dispose();  tray.Dispose();
         };
     }
     internal ContextMenuStrip TrayMenu => tray.ContextMenuStrip!;
@@ -410,7 +453,7 @@ public sealed partial class LiveMain : ThemedForm
         canvas.Invalidate();
         enabled.Text = UiText.T("Enabled"); ((AdjustButton)adjust).RefreshText();
         undoMove.Text=UiText.Pick("Undo","Atšaukti","Отменить");
-        undoMove.AccessibleName=UiText.Pick("Undo monitor move","Atšaukti monitoriaus perkėlimą","Отменить перемещение монитора");
+        undoMove.AccessibleName=UiText.Pick("Undo layout change","Atšaukti schemos pakeitimą","Отменить изменение схемы");
         undoMove.Width=undoMove.GetPreferredSize(Size.Empty).Width;
         cornerCrossing.Text = UiText.Pick("Cross corners", "Kirsti kampus", "Переход через углы");
         cornerCrossing.Width = cornerCrossing.GetPreferredSize(Size.Empty).Width;
@@ -426,6 +469,8 @@ public sealed partial class LiveMain : ThemedForm
         copyNotice.Stop();copyEmail.Text=UiText.Pick("Copy","Kopijuoti","Копировать");
         contactText.Text=UiText.Pick("Write to me if you have problems or suggestions. I will do my best to help.","Parašykite man, jei kilo problemų ar turite pasiūlymų. Pasistengsiu padėti.","Напишите мне, если возникли проблемы или есть предложения. Постараюсь помочь.");
         resourceInfo.AccessibleName=UiText.Pick("Explain resource readings","Paaiškinti resursų rodmenis","Пояснить показатели ресурсов");
+        dailyUpdates.Text=UiText.Pick("Check for updates daily","Kasdien tikrinti atnaujinimus","Ежедневно проверять обновления");
+        dailyUpdates.AccessibleName=dailyUpdates.Text;
         updateCheck.AccessibleName=UiText.Pick("Check for updates","Tikrinti atnaujinimus","Проверить обновления");
         resourceExplanation.Text=UiText.Pick("CPU: this program’s share of total processor capacity.\nRAM: memory currently in use, in megabytes (MB)\nAverage background CPU: calculated when the window reopens, from CPU time accumulated by Windows while it was hidden. No periodic sampling runs while hidden.","CPU: šios programos naudojama bendro procesoriaus pajėgumo dalis.\nRAM: naudojama darbinė atmintis megabaitais (MB)\nVid. CPU fone: apskaičiuojamas vėl atidarius langą pagal „Windows“ sukauptą procesoriaus laiką, kol langas buvo paslėptas. Paslėpus periodinis matavimas nevyksta.","CPU: доля общей мощности процессора, используемая программой.\nRAM: рабочая память в мегабайтах (MB)\nСредняя фоновая нагрузка: вычисляется при открытии окна по времени CPU, накопленному Windows, пока окно было скрыто. В фоне периодических измерений нет.");
         if (tray.ContextMenuStrip is { } menu)
@@ -456,6 +501,7 @@ public sealed partial class LiveMain : ThemedForm
         if (!diagnostics) BridgeTrace.Write("startup_state", new { config.BridgeEnabled, config.OptimizeMouseSpeed, config.UsePhysicalGap, displays = monitors.Select(m => new { m.DeviceName, m.Bounds, m.DpiX, m.DpiY }) });
         recovery.SetBaseline(monitors);
         initialized = true;
+        ScheduleUpdates();
         ShowMarkers(); ApplyEngine(); UpdateStatus(); Save();
         if(!diagnostics && !config.MouseControlAdviceShown)
         {

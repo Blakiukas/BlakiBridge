@@ -116,13 +116,24 @@ internal static class InputContinuityCheck
   {
       var config=new BridgeConfig {UsePhysicalGap=useGap,CornerCrossing=side!=0,
           DiagramWidths=new(){[map.A]=276.24683f}, Gaps=new(){[pairKey]=new(){EdgeDistanceMm=30}}};
-      using var engine=new MouseBridge([map],devices,config);
       var start=reverse
           ? new Point(side<0?2000:side>0?3100:2500,target.Bottom-2)
           : new Point(side<0?source.Left+1:side>0?source.Right-2:source.Left+900,
                       side==0?source.Top+1:source.Bottom-80);
       var delta=new Size((reverse?-1:1)*side*8,reverse?4:-4);
       var dest=reverse?source:target;
+      if(!reverse && side!=0)
+      {
+          // The old 2:1 outward ray exceeds the 45-degree default on this panel.
+          using var automatic=new MouseBridge([map],devices,config);
+          automatic.ResolveMove(start,start+delta,out _,out var blocked);
+          Check(blocked==null || !dest.Contains(blocked.Value),"Automatic limit rejects distant ray "+(side,useGap));
+          automatic.ResolveMove(start,start+new Size(side*4,-4),out _,out var diagonal);
+          Check(diagonal.HasValue && dest.Contains(diagonal.Value),"Automatic limit allows 45 degrees "+(side,useGap));
+          var limited=MouseBridge.WithLimits(route,devices[0],devices[1],config.CornerLimits);
+          config.CornerLimits[(side<0?limited.Before:limited.After)!.Key]=1;
+      }
+      using var engine=new MouseBridge([map],devices,config);
       var first=engine.ResolveMove(start,start+delta,out var active,out var intended);
       Check(active!=null && intended.HasValue && dest.Contains(intended.Value),"Real layout selects destination "+(reverse,side,useGap));
       if(!useGap){Check(first==intended,"No gap remains immediate");continue;}

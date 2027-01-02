@@ -43,6 +43,7 @@ internal class RoundedButton : Button
 {
     protected bool Hover, Pressed;
     internal bool IsSelected;
+    internal Color? LabelColor;
     public RoundedButton()
     {
         Cursor=Cursors.Hand;FlatStyle=FlatStyle.Flat; FlatAppearance.BorderSize=0;
@@ -84,7 +85,7 @@ internal class RoundedButton : Button
             else g.DrawImage(Image,new Rectangle(x,y,width,height));
             text.X+=width+(int)(6*s);text.Width-=width+(int)(6*s);
         }
-        AppText.DrawText(g,Text,Font,text,!Enabled?Color.Gray:accent?Color.Black:AppTheme.Text,TextFormatFlags.HorizontalCenter|TextFormatFlags.VerticalCenter|TextFormatFlags.SingleLine|TextFormatFlags.EndEllipsis);
+        AppText.DrawText(g,Text,Font,text,!Enabled?Color.Gray:accent?Color.Black:LabelColor??AppTheme.Text,TextFormatFlags.HorizontalCenter|TextFormatFlags.VerticalCenter|TextFormatFlags.SingleLine|TextFormatFlags.EndEllipsis);
     }
 }
 internal sealed class PageTabButton : RoundedButton

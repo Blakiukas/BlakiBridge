@@ -53,6 +53,64 @@ public sealed partial class LiveMain
         null => UiText.Pick("Could not check for updates. Try again later.","Nepavyko patikrinti atnaujinimų. Bandyk dar kartą vėliau.","Не удалось проверить обновления. Повторите попытку позже.")
     };
 
+    private readonly BridgeSwitch dailyUpdates=new(){Dock=DockStyle.Bottom,Height=44};
+    private readonly System.Windows.Forms.Timer updateTimer=new();
+    private int scheduleId;
+
+    private void ScheduleUpdates()
+    {
+        scheduleId++;
+        updateTimer.Stop();
+        if(!initialized || diagnostics || closing || !config.DailyUpdateChecks) return;
+        updateTimer.Interval=30000;
+        updateTimer.Start();
+    }
+
+    internal static bool CheckDue(DateTimeOffset? last,DateTimeOffset now) =>
+        last is null || last>now || now-last.Value>=TimeSpan.FromDays(1);
+
+    internal static string? NewNotice(bool available,string number,string previous)
+    {
+        if(!available) return null;
+        string key=number.Trim().Length>0 ? number.Trim() : "store-"+AppVersion;
+        return key==previous ? null : key;
+    }
+
+    private async void CheckInBackground(object? sender,EventArgs e)
+    {
+        if(closing || IsDisposed || diagnostics || !config.DailyUpdateChecks) return;
+        updateTimer.Interval=900000;
+        if(!updateCheck.Enabled || !CheckDue(config.LastUpdateCheckUtc,DateTimeOffset.UtcNow)) return;
+        int id=scheduleId;
+        updateCheck.Enabled=false;
+        try
+        {
+            var result=await FindUpdate();
+            if(closing || IsDisposed || id!=scheduleId) return;
+            config.LastUpdateCheckUtc=DateTimeOffset.UtcNow;
+            var key=NewNotice(result.Available,result.Number,config.LastUpdateNotice);
+            if(key!=null)
+            {
+                tray.ShowBalloonTip(8000,"BlakiBridge"+result.Number,UiText.Pick(
+                    "Update available. Open About and click the refresh icon to download.",
+                    "Yra nauja versija. Skiltyje Apie programą spauskite atnaujinimo piktogramą.",
+                    "Доступно обновление. Нажмите значок обновления в разделе «О программе»."),ToolTipIcon.Info);
+                config.LastUpdateNotice=key;
+            }
+            config.Save();
+            BridgeTrace.Write("daily_update_checked",new {result.Available});
+        }
+        catch(Exception error)
+        {
+            if(!closing && !IsDisposed && id==scheduleId)
+            {
+                updateTimer.Interval=3600000;
+                BridgeTrace.Write("daily_update_failed",new {type=error.GetType().Name});
+            }
+        }
+        finally { if(!closing && !IsDisposed) updateCheck.Enabled=true; }
+    }
+
     private async void CheckForUpdates(object? sender,EventArgs e)
     {
         if(!updateCheck.Enabled) return;
