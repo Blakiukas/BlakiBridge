@@ -8,14 +8,14 @@
 
 ## Download
 
-**[Download Setup (.exe)](https://github.com/Blakiukas/BlakiBridge/releases/download/v1.0.6/BlakiBridge-1.0.6-Setup.exe)** · **[Download Portable (.zip)](https://github.com/Blakiukas/BlakiBridge/releases/download/v1.0.6/BlakiBridge-1.0.6-Portable-x64.zip)** · **[Microsoft Store](https://apps.microsoft.com/detail/9NL5F77NL75W)**
+**[Download Setup (.exe)](https://github.com/Blakiukas/BlakiBridge/releases/download/v1.0.9/BlakiBridge-1.0.9-Setup.exe)** · **[Download Portable (.zip)](https://github.com/Blakiukas/BlakiBridge/releases/download/v1.0.9/BlakiBridge-1.0.9-Portable-x64.zip)** · **[Microsoft Store](https://apps.microsoft.com/detail/9NL5F77NL75W)**
 
-[1.0.6 · Release notes](https://github.com/Blakiukas/BlakiBridge/releases/tag/v1.0.6) · [Source ZIP](https://github.com/Blakiukas/BlakiBridge/releases/download/v1.0.6/BlakiBridge-1.0.6-Source.zip) · [SHA256](https://github.com/Blakiukas/BlakiBridge/releases/download/v1.0.6/SHA256SUMS.txt)
+[1.0.9 · Release notes](https://github.com/Blakiukas/BlakiBridge/releases/tag/v1.0.9) · [Source ZIP](https://github.com/Blakiukas/BlakiBridge/releases/download/v1.0.9/BlakiBridge-1.0.9-Source.zip) · [SHA256](https://github.com/Blakiukas/BlakiBridge/releases/download/v1.0.9/SHA256SUMS.txt)
 
 
 ![BlakiBridge](00-cover.png)
 
-**1.0.6** · Включите «Переход через углы», чтобы перемещать указатель по диагонали между мониторами. Голубой контур показывает доступные переходы. Кнопка «Отменить» возвращает монитор на прежнее место. Исправлен учёт физического зазора. В разделе «О программе» можно проверить наличие обновлений.
+**1.0.9** · Перетаскивайте голубые точки, чтобы настроить границу перехода для каждого угла отдельно. Дважды щёлкните точку, чтобы восстановить автоматическую границу в 45°. Когда игра или другое приложение ограничивает область движения курсора, BlakiBridge приостанавливает коррекцию. Ежедневную проверку обновлений можно отключить в разделе «О программе». BlakiBridge не устанавливает обновления автоматически.
 
 BlakiBridge предназначена для максимального упрощения и автоматизации корректного перехода указателя мыши между мониторами разной высоты и разрешения. Программа учитывает размеры мониторов, их расположение и физические зазоры.
 

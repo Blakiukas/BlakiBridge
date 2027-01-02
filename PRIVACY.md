@@ -1,12 +1,12 @@
 # BlakiBridge privacy information
 
-Applies to BlakiBridge 1.0.6
+Applies to BlakiBridge 1.0.9
 
 ## English
 
-Manual update checks contact GitHub (Setup and Portable) or Microsoft Store (Store edition). The service receives connection details such as your IP address. No monitor settings or logs are sent.
+Update checks (manual or daily while running, enabled by default, configurable in About) contact GitHub (Setup and Portable) or Microsoft Store (Store edition). The service receives connection details such as your IP address. No monitor settings or logs are sent.
 
-BlakiBridge processes monitor configuration and mouse movement locally to calibrate transitions between screens. No account is required. The application code does not include analytics, advertising, an automatic updater or automatic uploading of settings or diagnostic logs to the author.
+BlakiBridge processes monitor configuration and mouse movement locally to calibrate transitions between screens. No account is required. The application code does not include analytics, advertising, automatic installation of updates or automatic uploading of settings or diagnostic logs to the author.
 
 Settings include language, monitor identifiers and layout, physical measurements, calibration and mouse-speed preferences. Local diagnostic logs can include timestamps, process IDs, the foreground application's process name, display information, cursor coordinates, transition events and error details. Errors may contain local file paths. Normal diagnostic logging rotates an approximately 1 MiB events file and retains one previous file. The program does not record typed text or the contents of other applications' windows.
 
@@ -22,9 +22,9 @@ If you email `blaki.support@gmail.com`, the author receives your address, messag
 
 ## Lietuvių
 
-Rankiniu būdu tikrinant atnaujinimus kreipiamasi į GitHub (Setup ir Portable) arba Microsoft Store (Store versija). Paslauga gauna ryšio duomenis, pvz., IP adresą. Monitorių nustatymai ir žurnalai nesiunčiami.
+Tikrinant atnaujinimus rankiniu būdu arba kartą per parą, kol programa veikia (pagal numatymą įjungta, galima išjungti skiltyje "Apie programą"), kreipiamasi į GitHub (Setup ir Portable) arba Microsoft Store (Store versija). Paslauga gauna ryšio duomenis, pvz., IP adresą. Monitorių nustatymai ir žurnalai nesiunčiami.
 
-„BlakiBridge“ monitorių duomenis ir pelės judėjimą apdoroja kompiuteryje. Paskyros nereikia. Programos kode nėra reklamos, analitikos, automatinio atnaujinimo ar automatinio nustatymų bei diagnostikos siuntimo autoriui.
+„BlakiBridge“ monitorių duomenis ir pelės judėjimą apdoroja kompiuteryje. Paskyros nereikia. Programos kode nėra reklamos, analitikos, automatinio atnaujinimų diegimo ar automatinio nustatymų bei diagnostikos siuntimo autoriui.
 
 Nustatymuose saugomi kalba, monitorių identifikatoriai, išdėstymas, matmenys, kalibravimas ir greitis. Vietinėje diagnostikoje gali būti laikas, procesų numeriai, aktyvios programos proceso pavadinimas, ekranų duomenys, kursoriaus koordinatės ir klaidos su vietiniais keliais. Įprastas maždaug 1 MiB žurnalas keičiamas nauju, paliekant vieną ankstesnį. Įvedamas tekstas ir kitų programų langų turinys neįrašomi.
 
@@ -34,9 +34,9 @@ Kontaktų ir paramos mygtukai atveria pašto programą arba naršyklę tik paspa
 
 ## Русский
 
-При ручной проверке обновлений приложение обращается к GitHub (Setup и Portable) или Microsoft Store (версия Store). Сервис получает данные соединения, включая IP-адрес. Настройки мониторов и журналы не передаются.
+При проверке обновлений вручную или раз в сутки во время работы (включено по умолчанию, отключается в разделе «О программе») приложение обращается к GitHub (Setup и Portable) или Microsoft Store (версия Store). Сервис получает данные соединения, включая IP-адрес. Настройки мониторов и журналы не передаются.
 
-BlakiBridge обрабатывает данные мониторов и движение мыши локально. Учётная запись не нужна. Код приложения не содержит рекламы, аналитики, автоматического обновления или автоматической отправки настроек и журналов автору.
+BlakiBridge обрабатывает данные мониторов и движение мыши локально. Учётная запись не нужна. Код приложения не содержит рекламы, аналитики, автоматической установки обновлений или автоматической отправки настроек и журналов автору.
 
 Настройки содержат язык, идентификаторы мониторов, расположение, размеры, калибровку и скорость. Локальные журналы могут содержать время, идентификаторы процессов, имя процесса активного приложения, сведения об экранах, координаты курсора и ошибки с локальными путями. Обычный журнал размером около 1 МиБ заменяется новым с сохранением одной предыдущей копии. Вводимый текст и содержимое окон других приложений не записываются.
 

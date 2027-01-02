@@ -8,14 +8,14 @@ Teisingas pelės kursoriaus perėjimas tarp skirtingo aukščio ir raiškos moni
 
 ## Download
 
-**[Download Setup (.exe)](https://github.com/Blakiukas/BlakiBridge/releases/download/v1.0.6/BlakiBridge-1.0.6-Setup.exe)** · **[Download Portable (.zip)](https://github.com/Blakiukas/BlakiBridge/releases/download/v1.0.6/BlakiBridge-1.0.6-Portable-x64.zip)** · **[Microsoft Store](https://apps.microsoft.com/detail/9NL5F77NL75W)**
+**[Download Setup (.exe)](https://github.com/Blakiukas/BlakiBridge/releases/download/v1.0.9/BlakiBridge-1.0.9-Setup.exe)** · **[Download Portable (.zip)](https://github.com/Blakiukas/BlakiBridge/releases/download/v1.0.9/BlakiBridge-1.0.9-Portable-x64.zip)** · **[Microsoft Store](https://apps.microsoft.com/detail/9NL5F77NL75W)**
 
-[1.0.6 · Release notes](https://github.com/Blakiukas/BlakiBridge/releases/tag/v1.0.6) · [Source ZIP](https://github.com/Blakiukas/BlakiBridge/releases/download/v1.0.6/BlakiBridge-1.0.6-Source.zip) · [SHA256](https://github.com/Blakiukas/BlakiBridge/releases/download/v1.0.6/SHA256SUMS.txt)
+[1.0.9 · Release notes](https://github.com/Blakiukas/BlakiBridge/releases/tag/v1.0.9) · [Source ZIP](https://github.com/Blakiukas/BlakiBridge/releases/download/v1.0.9/BlakiBridge-1.0.9-Source.zip) · [SHA256](https://github.com/Blakiukas/BlakiBridge/releases/download/v1.0.9/SHA256SUMS.txt)
 
 
 ![BlakiBridge](00-cover.png)
 
-**1.0.6** · Įjunk „Kirsti kampus“, kad žymeklis galėtų pereiti įstrižai per tarpus tarp monitorių. Žydras kontūras rodo galimus perėjimus. „Atšaukti“ grąžina paskutinę monitoriaus padėtį. Pataisytas fizinio tarpo skaičiavimas. Skiltyje „Apie“ galima patikrinti atnaujinimus.
+**1.0.9** · Tempdami žydrus taškus galite atskirai nustatyti kiekvieno kampo kirtimo ribą. Dukart spustelėję tašką atkursite automatinę 45° ribą. Kai žaidimas ar kita programa apriboja žymeklio judėjimo sritį, „BlakiBridge“ pristabdo pelės judėjimo korekciją. Kasdienę atnaujinimų patikrą galite išjungti skiltyje „Apie programą“. „BlakiBridge“ pati atnaujinimų nediegia.
 
 Programa skirta maksimaliai supaprastinti ir automatizuoti teisingą pelės kursoriaus perėjimą tarp skirtingo aukščio ir raiškos monitorių. Programa atsižvelgia į monitorių dydį, išdėstymą ir fizinius tarpus.
 

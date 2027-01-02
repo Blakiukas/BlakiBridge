@@ -1,5 +1,9 @@
 # Changelog
 
+## 1.0.9
+
+Drag the cyan dots to adjust each corner crossing independently. Double-click a dot to restore its automatic 45° limit. BlakiBridge pauses pointer correction while a game or another app confines the cursor. Daily update checks are on by default. You can turn them off in About. BlakiBridge never installs updates automatically.
+
 ## 1.0.6
 
 Enable Cross corners to move diagonally across gaps between monitors. The cyan outline shows the available crossings. Undo restores your last monitor move. This release also fixes physical gap handling and adds a manual update check in About.
